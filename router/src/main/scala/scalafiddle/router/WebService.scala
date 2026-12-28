@@ -46,6 +46,12 @@ class NoopCounter { def increment(): Unit = () }
 
 case class CacheCounter(hit: NoopCounter, miss: NoopCounter, error: NoopCounter)
 
+object WebService {
+
+  /** The code frame of an embedded fiddle runs programs. Keep it apart from other pages here, however it is opened. */
+  val codeFramePolicy = RawHeader("Content-Security-Policy", "sandbox allow-scripts allow-popups allow-modals")
+}
+
 class WebService(system: ActorSystem, cache: Cache, compilerManager: ActorRef) {
   import HttpCharsets._
   import MediaTypes._
@@ -306,11 +312,14 @@ class WebService(system: ActorSystem, cache: Cache, compilerManager: ActorRef) {
             }
           }
         } ~ path("codeframe") {
-          parameterMap { paramMap =>
-            complete {
-              cacheOr("codeframe", paramMap, codeframeValidator, 3600)(
-                Future.successful(CacheResult(Static.renderCodeFrame(paramMap)))) { data =>
-                HttpResponse(entity = HttpEntity(`text/html` withCharset `UTF-8`, data))
+          // cacheOr sets the headers of its response itself, so add this one outside it
+          respondWithHeader(WebService.codeFramePolicy) {
+            parameterMap { paramMap =>
+              complete {
+                cacheOr("codeframe", paramMap, codeframeValidator, 3600)(
+                  Future.successful(CacheResult(Static.renderCodeFrame(paramMap)))) { data =>
+                  HttpResponse(entity = HttpEntity(`text/html` withCharset `UTF-8`, data))
+                }
               }
             }
           }
