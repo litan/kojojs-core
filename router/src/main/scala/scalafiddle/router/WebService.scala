@@ -13,7 +13,7 @@ import akka.http.scaladsl.model.headers.CacheDirectives.{`max-age`, `no-cache`}
 import akka.http.scaladsl.model.headers._
 import akka.http.scaladsl.model.ws.Message
 import akka.http.scaladsl.server.Directives._
-import akka.http.scaladsl.server.Route
+import akka.http.scaladsl.server.{Directive0, Route}
 import akka.pattern._
 import akka.stream.ActorMaterializer
 import akka.stream.scaladsl.Flow
@@ -50,6 +50,10 @@ object WebService {
 
   /** The code frame of an embedded fiddle runs programs. Keep it apart from other pages here, however it is opened. */
   val codeFramePolicy = RawHeader("Content-Security-Policy", "sandbox allow-scripts allow-popups allow-modals")
+
+  /** The origins of the router's own pages, as this visitor sees them. An embedded fiddle is such a page. */
+  def ownOrigins(host: Option[Host]): Seq[HttpOrigin] =
+    host.toList.flatMap(h => List(HttpOrigin("http", h), HttpOrigin("https", h)))
 }
 
 class WebService(system: ActorSystem, cache: Cache, compilerManager: ActorRef) {
@@ -62,8 +66,11 @@ class WebService(system: ActorSystem, cache: Cache, compilerManager: ActorRef) {
   implicit val ec           = system.dispatcher
   val log                   = LoggerFactory.getLogger(getClass)
 
-  val corsSettings =
-    CorsSettings.defaultSettings.withAllowedOrigins(HttpOriginMatcher(Config.corsOrigins.map(HttpOrigin(_)): _*))
+  /** Lets pages on the configured origins, and our own, use the compiler. */
+  val cors: Directive0 = optionalHeaderValueByType(classOf[Host]).flatMap { host =>
+    val origins = Config.corsOrigins.map(HttpOrigin(_)) ++ WebService.ownOrigins(host)
+    CorsDirectives.cors(CorsSettings.defaultSettings.withAllowedOrigins(HttpOriginMatcher(origins: _*)))
+  }
 
   type ParamValidator = Map[String, Validator]
   val embedValidator: ParamValidator = Map(
@@ -220,7 +227,7 @@ class WebService(system: ActorSystem, cache: Cache, compilerManager: ActorRef) {
     post {
       path("compile") {
         handleRejections(CorsDirectives.corsRejectionHandler) {
-          CorsDirectives.cors(corsSettings) {
+          cors {
             parameterMap { paramMap =>
               withSizeLimit(64 * 1024) {
                 extractClientIP { clientIP =>
@@ -243,7 +250,7 @@ class WebService(system: ActorSystem, cache: Cache, compilerManager: ActorRef) {
         // (the input is free text; translating the same script twice is cheap).
         // Same body limit as /compile: the same script comes from the same editor.
         handleRejections(CorsDirectives.corsRejectionHandler) {
-          CorsDirectives.cors(corsSettings) {
+          cors {
             parameter("direction".?) { direction =>
               withSizeLimit(64 * 1024) {
                 extractRequest { request =>
@@ -269,7 +276,7 @@ class WebService(system: ActorSystem, cache: Cache, compilerManager: ActorRef) {
         }
       } ~ path("complete") {
         handleRejections(CorsDirectives.corsRejectionHandler) {
-          CorsDirectives.cors(corsSettings) {
+          cors {
             parameterMap { paramMap =>
               withSizeLimit(64 * 1024) {
                 extractClientIP { clientIP =>
@@ -325,7 +332,7 @@ class WebService(system: ActorSystem, cache: Cache, compilerManager: ActorRef) {
           }
         } ~ path("compile") {
           handleRejections(CorsDirectives.corsRejectionHandler) {
-            CorsDirectives.cors(corsSettings) {
+            cors {
               parameterMap { paramMap =>
                 extractClientIP { clientIP =>
                   complete {
@@ -338,7 +345,7 @@ class WebService(system: ActorSystem, cache: Cache, compilerManager: ActorRef) {
           }
         } ~ path("complete") {
           handleRejections(CorsDirectives.corsRejectionHandler) {
-            CorsDirectives.cors(corsSettings) {
+            cors {
               parameterMap { paramMap =>
                 withSizeLimit(64 * 1024) {
                   extractClientIP { clientIP =>
@@ -371,7 +378,7 @@ class WebService(system: ActorSystem, cache: Cache, compilerManager: ActorRef) {
           }
         } ~ path("compileResult") {
           handleRejections(CorsDirectives.corsRejectionHandler) {
-            CorsDirectives.cors(corsSettings) {
+            cors {
               parameterMap { paramMap =>
                 complete {
                   cacheOr("compile", paramMap.updated("sfversion", Config.version), compileValidator, 3600 * 24 * 90) {

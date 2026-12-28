@@ -69,7 +69,8 @@ object task {
 }
 
 object EventTracker {
-  def isScriptLoaded = js.Dynamic.global.ga.isInstanceOf[js.Function]
+  // asking for the type is safe when the name is not defined at all
+  def isScriptLoaded: Boolean = js.typeOf(js.Dynamic.global.ga) == "function"
   def sendEvent(category: String, action: String, label: String): Unit = {
     if (isScriptLoaded) GoogleAnalytics.ga("send", "event", category, action, label)
   }
