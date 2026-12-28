@@ -29,6 +29,7 @@ object Settings {
     val scalatags = "0.9.4"
     val async     = "1.0.1"   // needs the -Xasync compiler flag
     val coursier  = "2.1.24"
+    val jsoup     = "1.24.1"
     val base64    = "0.3.0"
   }
 
@@ -41,6 +42,19 @@ object Settings {
 
   val logging = Seq(
     "net.logstash.logback" % "logstash-logback-encoder" % "5.0",
-    "ch.qos.logback"       % "logback-classic"          % "1.2.3"
+    "ch.qos.logback"       % "logback-classic"          % "1.2.13"
+  )
+
+  /** Fixed versions of transitive dependencies with known vulnerabilities, all within the same major line */
+  val securityOverrides = Seq(
+    "ch.qos.logback"             % "logback-core"        % "1.2.13",
+    "com.fasterxml.jackson.core" % "jackson-annotations" % "2.18.13",
+    "com.fasterxml.jackson.core" % "jackson-core"        % "2.18.13",
+    "com.fasterxml.jackson.core" % "jackson-databind"    % "2.18.13",
+    "com.google.code.gson"       % "gson"                % "2.8.9",
+    "com.google.guava"           % "guava"               % "33.7.2-jre",
+    "org.apache.commons"         % "commons-lang3"       % "3.18.0",
+    "org.codehaus.plexus"        % "plexus-utils"        % "4.0.3",
+    "org.jline"                  % "jline"               % "3.30.15"
   )
 }
