@@ -29,6 +29,9 @@ object Config {
   val extLibs          = read[Map[String, String]](config.getString("extLibs"))
   val refreshLibraries = FiniteDuration(config.getDuration("refreshLibraries").toMillis, TimeUnit.MILLISECONDS)
 
+  val queueMaxWait = FiniteDuration(config.getDuration("queue.maxWait").toMillis, TimeUnit.MILLISECONDS)
+  val queueMaxSize = config.getInt("queue.maxSize")
+
   val corsOrigins = config.getStringList("corsOrigins").asScala.toSeq
 
   object compiler {
