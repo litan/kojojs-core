@@ -310,7 +310,10 @@ object Static {
               |      } catch(ex) {
               |        showStatus("Errors");
               |        failed = true;
-              |        panel.insertAdjacentHTML('beforeend', '<pre class="error">ERROR: ' + ex.message + '\n' + ex.stack + '</pre>')
+              |        var error = document.createElement("pre");
+              |        error.className = "error";
+              |        error.textContent = "ERROR: " + ex.message + "\n" + ex.stack;
+              |        panel.appendChild(error);
               |      } finally {
               |        e.source.postMessage("evalCompleted", "*");
               |      }

@@ -123,7 +123,9 @@ class Client(editURL: String) {
   def showError(errStr: String): Unit = {
     Client.clear()
     showStatus("Errors")
-    Client.printOutput(Client.tag("pre")(errStr, Map("class" -> "error")))
+    // the frame shows it as HTML, and messages from the compiler are full of types like `List[<error>]`
+    val text = errStr.replace("&", "&amp;").replace("<", "&lt;")
+    Client.printOutput(Client.tag("pre")(text, Map("class" -> "error")))
   }
 
   def reconstructSource(source: String, srcFile: SourceFile): String = {
