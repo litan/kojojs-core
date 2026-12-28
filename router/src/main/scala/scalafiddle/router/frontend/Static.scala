@@ -239,17 +239,21 @@ object Static {
         for (cssURL <- cssURLs) yield link(rel := "stylesheet", href := cssURL)
       ),
       body(
-        div(id := "container", style := "height: 100%; width: 100%")(
+        div(id := "fiddle-container", style := "height: 100%; width: 100%")(
           div(cls := "label")(span(id := "output-tag", "Output")),
           canvas(id := "canvas", style := "position: absolute"),
           div(id := "output"),
+          // KojoWorld draws here, with the same libraries as in the editor's frame
+          div(id := "canvas-holder"),
+          for (lib <- Seq("pixi", "jsts", "howler"))
+            yield script(src := s"${Config.scalaFiddleEditUrl}assets/javascript/$lib.min.js"),
           script(
             `type` := "text/javascript",
             raw("""
               |var label = document.getElementById("output-tag");
               |var canvas = document.getElementById("canvas");
               |var panel = document.getElementById("output");
-              |var container = document.getElementById("container");
+              |var container = document.getElementById("fiddle-container");
               |window.addEventListener('message', function (e) {
               |  var mainWindow = e.source;
               |  var msg = e.data;

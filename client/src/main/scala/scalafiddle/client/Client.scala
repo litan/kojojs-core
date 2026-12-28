@@ -14,7 +14,6 @@ import scala.scalajs.js.annotation.{JSExport, JSExportTopLevel, JSGlobal}
 import scala.scalajs.js.timers.{SetIntervalHandle, SetTimeoutHandle}
 import scala.scalajs.js.typedarray.Uint8Array
 import java.nio.charset.StandardCharsets
-import scala.util.Success
 import scalafiddle.shared.{CompilationResponse, CompletionResponse, EditorAnnotation}
 
 @JSGlobal("Zlib.Gzip")
@@ -101,14 +100,17 @@ class Client(editURL: String) {
   )
 
   def beginCompilation(): Future[Unit] = {
-    // fully clear the code iframe by reloading it
-    val p = Promise[Unit]
-    codeFrame.onload = (e: Event) => {
+    // Fully clear the code iframe by replacing it. If it were reloaded, the end of an earlier load could be taken
+    // for this one, and the program would be sent to a frame that is about to go away.
+    val p     = Promise[Unit]
+    val old   = codeFrame
+    val fresh = old.cloneNode(false).asInstanceOf[HTMLIFrameElement]
+    fresh.onload = (e: Event) => {
       runIcon.classList.add("active")
       showStatus("COMPILING")
-      p.complete(Success(()))
+      p.trySuccess(())
     }
-    codeFrame.src = codeFrame.src
+    old.parentNode.replaceChild(fresh, old)
     p.future
   }
 
@@ -422,7 +424,7 @@ object Client {
   val queryParams    = parseUriParameters(dom.window.location.search)
   val previewMode    = queryParams.contains("preview")
   val envId          = queryParams.getOrElse("env", "default")
-  lazy val codeFrame = dom.document.getElementById("codeframe").asInstanceOf[HTMLIFrameElement]
+  def codeFrame      = dom.document.getElementById("codeframe").asInstanceOf[HTMLIFrameElement]
 
   dom.console.log(s"queryParams: $queryParams")
 
