@@ -29,6 +29,7 @@ object Settings {
     val scalatags = "0.9.4"
     val async     = "1.0.1"   // needs the -Xasync compiler flag
     val coursier  = "2.1.24"
+    val jsoup     = "1.24.1"
     val base64    = "0.3.0"
   }
 

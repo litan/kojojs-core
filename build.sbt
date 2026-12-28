@@ -91,6 +91,7 @@ lazy val compilerServer = project
       "com.lihaoyi"      %% "scalatags"       % versions.scalatags,
       "com.lihaoyi"      %% "upickle"         % versions.upickle,
       "io.get-coursier"  %% "coursier"        % versions.coursier,
+      "org.jsoup"        % "jsoup"            % versions.jsoup,
       "org.apache.maven" % "maven-artifact"   % "3.3.9",
       "org.xerial.snappy" % "snappy-java"     % "1.1.10.9"
     ) ++ akka ++ logging,
@@ -117,6 +118,18 @@ lazy val compilerServer = project
       Seq(file)
     }.taskValue,
     scriptClasspath := Seq("../config/") ++ scriptClasspath.value,
+    // coursier has an old copy of jsoup inside, used only by the class that we replace with one that uses the jsoup above
+    scriptClasspathOrdering := scriptClasspathOrdering.value.map {
+      case (jar, path) if jar.getName.startsWith("coursier-util_") =>
+        val stripped = path.stripSuffix(".jar") + "-stripped.jar"
+        StripJar(
+          jar,
+          Seq("coursier/util/WebPageCompatibility.class", "coursier/util/shaded/org/jsoup/", "META-INF/maven/org.jsoup/", "META-INF/versions/9/"),
+          "org/jsoup",
+          target.value / "stripped" / file(stripped).getName
+        ) -> stripped
+      case other => other
+    },
     dockerfile in docker := {
       val appDir: File = stage.value
       val targetDir    = "/app"
