@@ -118,6 +118,58 @@ header {
     font-family: Lato, "Helvetica Neue", Arial, Verdana, Tahoma, "Lucida Sans", FreeSans, "Lucida Sans Unicode", "Luxi Sans", sans-serif;
 }
 
+.status {
+    position: absolute;
+    top: 0;
+    right: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+    padding: 0.4em 0.8em;
+    z-index: 999;
+    pointer-events: none;
+    font-weight: bold;
+    font-family: Lato, "Helvetica Neue", Arial, Verdana, Tahoma, "Lucida Sans", FreeSans, "Lucida Sans Unicode", "Luxi Sans", sans-serif;
+}
+
+.status.working {
+    background-color: #ffd900;
+    color: #000;
+}
+
+.status.failed {
+    background-color: #b00020;
+    color: #fff;
+}
+
+/* the message starts below the box, not behind it */
+.status.failed ~ #output pre.error:first-child {
+    margin-top: 2.4em;
+}
+
+.status .hint {
+    font-weight: normal;
+}
+
+.status .spinner {
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    margin-right: 0.5em;
+    vertical-align: -0.15em;
+    border: 0.2em solid rgba(0, 0, 0, 0.25);
+    border-top-color: #000;
+    border-radius: 50%;
+    animation: compile-spin 0.9s linear infinite;
+}
+
+@keyframes compile-spin {
+    to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .status .spinner { animation: none; }
+}
+
 .label > div {
     /*flex: 1 1 auto;*/
 }
