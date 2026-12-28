@@ -13,7 +13,8 @@ import Settings._
 val commonSettings = Seq(
   scalacOptions := scalacArgs,
   scalaVersion := "2.13.18",
-  version := versions.fiddle
+  version := versions.fiddle,
+  dependencyOverrides ++= securityOverrides
 )
 
 lazy val root = project
@@ -91,8 +92,10 @@ lazy val compilerServer = project
       "com.lihaoyi"      %% "upickle"         % versions.upickle,
       "io.get-coursier"  %% "coursier"        % versions.coursier,
       "org.apache.maven" % "maven-artifact"   % "3.3.9",
-      "org.xerial.snappy" % "snappy-java"     % "1.1.10.5"
+      "org.xerial.snappy" % "snappy-java"     % "1.1.10.9"
     ) ++ akka ++ logging,
+    // only for unpacking archives with coursier, which isn't done here
+    excludeDependencies += ExclusionRule("io.airlift", "aircompressor"),
     (resources in Compile) ++= {
       (managedClasspath in (runtime, Compile)).value.map(_.data) ++ Seq(
         (packageBin in (page, Compile)).value
