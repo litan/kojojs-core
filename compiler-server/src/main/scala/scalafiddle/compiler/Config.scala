@@ -6,6 +6,7 @@ import com.typesafe.config.ConfigFactory
 import upickle.default._
 
 import scala.collection.JavaConverters._
+import scala.concurrent.duration._
 
 case class Template(pre: String, post: String) {
   def fullSource(src: String) = pre + src + post
@@ -21,6 +22,7 @@ object Config {
 
   val libCache          = config.getString("libCache")
   val compilerCacheSize = config.getInt("compilerCacheSize")
+  val warmUp            = config.getDuration("warmUp").toMillis.millis
 
   // read the generated version data
   protected val versionProps = new Properties()
