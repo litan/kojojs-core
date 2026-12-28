@@ -175,6 +175,7 @@ lazy val router = (project in file("router"))
       // time. scalatest already brings it onto the Test classpath, so the unit tests pass without it
       // while a real server fails with NoClassDefFoundError on the first request. Keep it explicit.
       "org.scala-lang.modules" %% "scala-xml"     % "2.1.0",
+      "com.typesafe.akka"     %% "akka-testkit"   % versions.akka % Test,
       "org.scalatest"         %% "scalatest"      % versions.scalatest % Test
     ) ++ akka ++ logging,
     javaOptions in reStart ++= Seq("-Xmx1g"),

@@ -22,14 +22,23 @@ case object RefreshLibraries
 
 case object CheckCompilers
 
-class CompilerManager extends Actor with ActorLogging {
+case object CheckQueue
+
+/**
+  * Hands out requests to the compilers.
+  *
+  * @param maxWait how long a request may wait for a free compiler
+  * @param maxQueue how many requests may wait
+  */
+class CompilerManager(maxWait: FiniteDuration, maxQueue: Int) extends Actor with ActorLogging {
   import CompilerManager._
 
   val compilers          = mutable.Map.empty[String, CompilerInfo]
-  var compilerQueue      = mutable.Queue.empty[(CompilerRequest, ActorRef)]
-  val compilationPending = mutable.Map.empty[String, ActorRef]
+  var compilerQueue      = mutable.Queue.empty[Job]
+  val compilationPending = mutable.Map.empty[String, Job]
   var currentLibs        = Map.empty[String, Seq[ExtLib]]
   var compilerTimer      = context.system.scheduler.schedule(5.minute, 1.minute, context.self, CheckCompilers)
+  var queueTimer         = context.system.scheduler.schedule(500.millis, 500.millis, context.self, CheckQueue)
   val dependencyRE       = """ *// \$FiddleDependency (.+)""".r
   val scalaVersionRE     = """ *// \$ScalaVersion (.+)""".r
   val defaultLibs: Map[String, String] =
@@ -49,6 +58,7 @@ class CompilerManager extends Actor with ActorLogging {
 
   override def postStop(): Unit = {
     compilerTimer.cancel()
+    queueTimer.cancel()
     super.postStop()
   }
 
@@ -95,16 +105,17 @@ class CompilerManager extends Actor with ActorLogging {
     (libs, version)
   }
 
+  // Fiddles saved earlier carry "// $ScalaVersion 2.12". There is no 2.12 compiler after the 2.13
+  // migration, so those are mapped to 2.13 to keep old links working (the Kojo API is source compatible).
+  def compilerVersion(asked: Option[String]): String = asked.getOrElse(DefaultScalaVersion) match {
+    case "2.12" => "2.13"
+    case v      => v
+  }
+
   def selectCompiler(req: CompilerRequest): Option[CompilerInfo] = {
     // extract libs from the source
-    log.debug(s"Source\n${req.source}")
     val (libs, scalaVersionOpt) = extractLibs(req.source)
-    // Fiddles saved earlier carry "// $ScalaVersion 2.12". There is no 2.12 compiler after the 2.13
-    // migration, so those are mapped to 2.13 to keep old links working (the Kojo API is source compatible).
-    val scalaVersion = scalaVersionOpt.getOrElse("2.13") match {
-      case "2.12" => "2.13"
-      case v      => v
-    }
+    val scalaVersion            = compilerVersion(scalaVersionOpt)
 
     log.debug(s"Selecting compiler for Scala $scalaVersion and libs $libs")
     // check that all libs are supported
@@ -135,36 +146,64 @@ class CompilerManager extends Actor with ActorLogging {
     }
   }
 
+  /**
+    * Gives waiting requests to free compilers. The address with the fewest running compilations goes first, so that one
+    * eager visitor can't keep the others out, and then the oldest request. The rest keep waiting, see CheckQueue.
+    */
   def processQueue(): Unit = {
-    if (compilerQueue.nonEmpty) {
-      val (req, sourceActor) = compilerQueue.dequeue()
-      try {
-        selectCompiler(req) match {
-          case Some(compilerInfo) =>
-            // lastActivity is refreshed here too, otherwise it would keep the time of the previous
-            // Ready state while the compiler is busy (the /status endpoint reports it)
-            compilers.update(compilerInfo.id, compilerInfo.copy(state = CompilerState.Compiling, lastActivity = now))
-            compilationPending += compilerInfo.id -> sourceActor
-            // add default libs
-            log.debug(s"Sending compiler request to ${compilerInfo.id}")
-            compilerInfo.compilerService ! req.updated(src => src + forLabel(defaultLibs, compilerInfo.scalaVersion).getOrElse(""))
-            // process next in queue
-            processQueue()
-          case None if compilers.isEmpty =>
-            // no compilers registered at this point
-            log.error("No compiler instance currently registered")
-            sourceActor ! Left("No compiler instance currently registered")
-          case None =>
-            // no compiler available
-            log.error("No suitable compiler available")
-            sourceActor ! Left("No suitable compiler available")
-        }
-      } catch {
-        case e: Throwable =>
-          log.error(e, s"Compilation failed")
-          sourceActor ! Left(e.getMessage)
-      }
+    // looking for libraries in the source takes time, so only do it when there is a compiler to choose
+    def canStart = compilers.isEmpty || compilers.values.exists(_.state == CompilerState.Ready)
+    val waiting  = compilerQueue.toBuffer
+    compilerQueue = mutable.Queue.empty
+    while (waiting.nonEmpty && canStart) {
+      val running = compilationPending.values.groupBy(_.req.clientAddress).map { case (address, jobs) => address -> jobs.size }
+      val job     = waiting.minBy(job => (running.getOrElse(job.req.clientAddress, 0), job.added))
+      waiting -= job
+      startOrWait(job)
     }
+    compilerQueue ++= waiting
+    compilerQueue = compilerQueue.sortBy(_.added)
+  }
+
+  /** Forgets a compiler that is gone, and tells whoever was waiting for it. */
+  private def removeCompiler(id: String): Unit = {
+    compilers -= id
+    compilationPending.remove(id).foreach(_.sender ! Left("The compiler stopped, please try again"))
+  }
+
+  private def startOrWait(job: Job): Unit = {
+    try {
+      selectCompiler(job.req) match {
+        case Some(compilerInfo) =>
+          // lastActivity is refreshed here too, otherwise it would keep the time of the previous
+          // Ready state while the compiler is busy (the /status endpoint reports it)
+          compilers.update(compilerInfo.id, compilerInfo.copy(state = CompilerState.Compiling, lastActivity = now))
+          compilationPending += compilerInfo.id -> job.copy(started = now)
+          // add default libs
+          log.debug(s"Sending compiler request to ${compilerInfo.id}")
+          compilerInfo.compilerService ! job.req.updated(src => src + forLabel(defaultLibs, compilerInfo.scalaVersion).getOrElse(""))
+        case None if compilers.isEmpty =>
+          // no compilers registered at this point
+          log.error("No compiler instance currently registered")
+          job.sender ! Left("No compiler instance currently registered")
+        case None if compilers.values.exists(_.scalaVersion == compilerVersion(extractLibs(job.req.source)._2)) =>
+          // all are busy or starting
+          compilerQueue.enqueue(job)
+        case None =>
+          // no compiler available
+          log.error("No suitable compiler available")
+          job.sender ! Left("No suitable compiler available")
+      }
+    } catch {
+      case e: Throwable =>
+        log.error(e, s"Compilation failed")
+        job.sender ! Left(e.getMessage)
+    }
+  }
+
+  private def refuse(job: Job): Unit = {
+    log.info(s"${job.describe}, refused after ${now - job.added} ms, ${compilerQueue.size} waiting")
+    job.sender ! Left(Busy)
   }
 
   def receive = {
@@ -184,13 +223,13 @@ class CompilerManager extends Actor with ActorLogging {
 
     case UnregisterCompiler(id) =>
       compilers.get(id).foreach(info => context.unwatch(info.compilerService))
-      compilers -= id
+      removeCompiler(id)
 
     case Terminated(compilerService) =>
       // check if it still exist in the map
       compilers.find(_._2.compilerService == compilerService) match {
         case Some((id, info)) =>
-          compilers -= id
+          removeCompiler(id)
         case _ =>
       }
 
@@ -201,12 +240,20 @@ class CompilerManager extends Actor with ActorLogging {
       updateCompilerState(id, newState)
 
     case req: CompilerRequest =>
-      // add to the queue
-      compilerQueue.enqueue((req, sender()))
-      processQueue()
+      val job = Job(req, sender(), now)
+      if (compilerQueue.size >= maxQueue) refuse(job)
+      else {
+        compilerQueue.enqueue(job)
+        processQueue()
+      }
+
+    case CheckQueue =>
+      val (expired, waiting) = compilerQueue.partition(job => now - job.added > maxWait.toMillis)
+      compilerQueue = waiting
+      expired.foreach(refuse)
 
     case CancelCompilation(id) =>
-      compilerQueue = compilerQueue.filterNot(_._1.id == id)
+      compilerQueue = compilerQueue.filterNot(_.req.id == id)
 
     case (id: String, CompilerReady) =>
       log.info(s"Compiler $id is now ready")
@@ -217,9 +264,10 @@ class CompilerManager extends Actor with ActorLogging {
       log.debug(s"Received compiler response from $id")
       updateCompilerState(id, CompilerState.Ready)
       compilationPending.get(id) match {
-        case Some(actor) =>
+        case Some(job) =>
           compilationPending -= id
-          actor ! Right(response)
+          log.info(s"${job.describe}, waited ${job.started - job.added} ms, took ${now - job.started} ms, ${outcome(response)}")
+          job.sender ! Right(response)
         case None =>
           log.error(s"No compilation pending for compiler $id")
       }
@@ -275,7 +323,28 @@ class CompilerManager extends Actor with ActorLogging {
 }
 
 object CompilerManager {
-  def props = Props(new CompilerManager)
+  def props = Props(new CompilerManager(Config.queueMaxWait, Config.queueMaxSize))
+
+  val DefaultScalaVersion = "2.13"
+  val Busy                = "All compilers are busy, please try again in a moment"
+
+  /** A request, who to answer, and when it came and was given to a compiler. */
+  case class Job(req: CompilerRequest, sender: ActorRef, added: Long, started: Long = 0) {
+
+    /** For the log: who and how much, but not the program itself. */
+    def describe: String = {
+      val kind = req match {
+        case c: CompilationRequest => s"compile ${c.opt}"
+        case _: CompletionRequest  => "complete"
+      }
+      s"$kind from ${req.clientAddress}, ${req.source.length} characters"
+    }
+  }
+
+  def outcome(response: CompilerResponse): String = response match {
+    case CompilationResponse(None, _, _) => "with errors"
+    case _                               => "ok"
+  }
 
   /** The Scala version a label stands for: "2.13-tr" is Scala 2.13, with a patched compiler. */
   def baseVersion(label: String): String = label.takeWhile(_ != '-')
