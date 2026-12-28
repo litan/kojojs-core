@@ -1,8 +1,8 @@
 package scalafiddle.compiler
 
-import akka.actor.{Actor, ActorLogging, ActorRef, Cancellable, PoisonPill, Props}
-import akka.http.scaladsl.model.ws.TextMessage
-import akka.stream.ActorMaterializer
+import org.apache.pekko.actor.{Actor, ActorLogging, ActorRef, Cancellable, PoisonPill, Props}
+import org.apache.pekko.http.scaladsl.model.ws.TextMessage
+import org.apache.pekko.stream.ActorMaterializer
 import org.scalajs.linker.interface.IRFile
 import upickle.default._
 

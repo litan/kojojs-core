@@ -2,9 +2,9 @@ package scalafiddle.router
 
 import java.util.UUID
 
-import akka.actor.{Actor, ActorLogging, ActorRef, Props}
-import akka.http.scaladsl.model.ws.TextMessage
-import akka.stream.ActorMaterializer
+import org.apache.pekko.actor.{Actor, ActorLogging, ActorRef, Props}
+import org.apache.pekko.http.scaladsl.model.ws.TextMessage
+import org.apache.pekko.stream.ActorMaterializer
 import scalafiddle.shared._
 import upickle.default._
 

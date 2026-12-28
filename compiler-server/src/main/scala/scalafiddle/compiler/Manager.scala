@@ -1,11 +1,11 @@
 package scalafiddle.compiler
 
-import akka.actor._
-import akka.http.scaladsl.Http
-import akka.http.scaladsl.model.StatusCodes
-import akka.http.scaladsl.model.ws.{Message, WebSocketRequest}
-import akka.stream.scaladsl.Flow
-import akka.stream.{ActorMaterializer, OverflowStrategy}
+import org.apache.pekko.actor._
+import org.apache.pekko.http.scaladsl.Http
+import org.apache.pekko.http.scaladsl.model.StatusCodes
+import org.apache.pekko.http.scaladsl.model.ws.{Message, WebSocketRequest}
+import org.apache.pekko.stream.scaladsl.Flow
+import org.apache.pekko.stream.{ActorMaterializer, OverflowStrategy}
 import scala.concurrent.duration._
 
 case object CompilerTerminated

@@ -21,8 +21,8 @@ object Settings {
     // Versions compatible with Scala 2.13.18 / Scala.js 1.x. kamon, macro-paradise and
     // kind-projector were removed entirely (not needed on 2.13, or no 2.13 releases).
     val scalatest = "3.2.19"
-    val akka      = "2.5.32"  // last 2.5 line that supports 2.13
-    val akkaHttp  = "10.1.15" // 10.1 line that supports 2.13
+    val pekko     = "1.7.1"
+    val pekkoHttp = "1.5.0"
     val upickle   = "1.6.0"
     val ace       = "1.2.2"
     val dom       = "1.2.0"   // still has the raw package; the jump to 2.x is separate work
@@ -33,21 +33,21 @@ object Settings {
     val base64    = "0.3.0"
   }
 
-  val akka = Seq(
-    "com.typesafe.akka" %% "akka-actor"  % versions.akka,
-    "com.typesafe.akka" %% "akka-stream" % versions.akka,
-    "com.typesafe.akka" %% "akka-slf4j"  % versions.akka,
-    "com.typesafe.akka" %% "akka-http"   % versions.akkaHttp
+  val pekko = Seq(
+    "org.apache.pekko" %% "pekko-actor"  % versions.pekko,
+    "org.apache.pekko" %% "pekko-stream" % versions.pekko,
+    "org.apache.pekko" %% "pekko-slf4j"  % versions.pekko,
+    "org.apache.pekko" %% "pekko-http"   % versions.pekkoHttp
   )
 
   val logging = Seq(
     "net.logstash.logback" % "logstash-logback-encoder" % "5.0",
-    "ch.qos.logback"       % "logback-classic"          % "1.2.13"
+    "ch.qos.logback"       % "logback-classic"          % "1.3.16"
   )
 
   /** Fixed versions of transitive dependencies with known vulnerabilities, all within the same major line */
   val securityOverrides = Seq(
-    "ch.qos.logback"             % "logback-core"        % "1.2.13",
+    "ch.qos.logback"             % "logback-core"        % "1.3.16",
     "com.fasterxml.jackson.core" % "jackson-annotations" % "2.18.13",
     "com.fasterxml.jackson.core" % "jackson-core"        % "2.18.13",
     "com.fasterxml.jackson.core" % "jackson-databind"    % "2.18.13",

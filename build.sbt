@@ -94,7 +94,7 @@ lazy val compilerServer = project
       "org.jsoup"        % "jsoup"            % versions.jsoup,
       "org.apache.maven" % "maven-artifact"   % "3.3.9",
       "org.xerial.snappy" % "snappy-java"     % "1.1.10.9"
-    ) ++ akka ++ logging,
+    ) ++ pekko ++ logging,
     // only for unpacking archives with coursier, which isn't done here
     excludeDependencies += ExclusionRule("io.airlift", "aircompressor"),
     (resources in Compile) ++= {
@@ -170,14 +170,14 @@ lazy val router = (project in file("router"))
       "org.webjars.npm"       % "js-sha1"         % "0.4.0",
       "com.lihaoyi"           %% "upickle"        % versions.upickle,
       "com.github.marklister" %% "base64"         % versions.base64,
-      "ch.megard"             %% "akka-http-cors" % "0.4.3",
+      "org.apache.pekko"      %% "pekko-http-cors" % versions.pekkoHttp,
       // /translate: the lexer in router/lib/scalariform.jar needs scala.xml.parsing.TokenTests at run
       // time. scalatest already brings it onto the Test classpath, so the unit tests pass without it
       // while a real server fails with NoClassDefFoundError on the first request. Keep it explicit.
       "org.scala-lang.modules" %% "scala-xml"     % "2.1.0",
-      "com.typesafe.akka"     %% "akka-testkit"   % versions.akka % Test,
+      "org.apache.pekko"      %% "pekko-testkit"  % versions.pekko % Test,
       "org.scalatest"         %% "scalatest"      % versions.scalatest % Test
-    ) ++ akka ++ logging,
+    ) ++ pekko ++ logging,
     javaOptions in reStart ++= Seq("-Xmx1g"),
     scriptClasspath := Seq("../config/") ++ scriptClasspath.value,
     resourceGenerators in Compile += Def.task {

@@ -1,6 +1,6 @@
 package scalafiddle.router
 
-import akka.http.scaladsl.model.headers.{Host, HttpOrigin}
+import org.apache.pekko.http.scaladsl.model.headers.{Host, HttpOrigin}
 import org.scalatest.funsuite.AnyFunSuite
 import org.scalatest.matchers.should.Matchers
 

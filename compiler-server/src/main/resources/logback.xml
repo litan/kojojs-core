@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <configuration scan="true">
-    <jmxConfigurator />
     <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
         <encoder>
             <pattern>%d{dd-MM-yyyy} | %d{HH:mm:ss.SSS} | %-25.25logger{25} | %-5p | %m%n</pattern>
@@ -16,7 +15,7 @@
         <appender-ref ref="ASYNCCONSOLE" />
     </root>
 
-    <logger name="akka" level="INFO" />
+    <logger name="org.apache.pekko" level="INFO" />
     <logger name="fiddle" level="DEBUG" />
 
 </configuration>
