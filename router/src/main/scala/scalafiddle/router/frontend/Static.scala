@@ -236,11 +236,13 @@ object Static {
       head(
         meta(charset := "UTF-8"),
         meta(name := "robots", content := "noindex"),
-        for (cssURL <- cssURLs) yield link(rel := "stylesheet", href := cssURL)
+        for (cssURL <- cssURLs) yield link(rel := "stylesheet", href := cssURL),
+        // The turtle and other images are found in the editor (/assets/...). After the style sheets, which are found here
+        tag("base")(href := Config.scalaFiddleEditUrl)
       ),
       body(
         div(id := "fiddle-container", style := "height: 100%; width: 100%")(
-          div(cls := "label")(span(id := "output-tag", "Output")),
+          div(id := "output-tag", cls := "label", role := "status", "Output"),
           canvas(id := "canvas", style := "position: absolute"),
           div(id := "output"),
           // KojoWorld draws here, with the same libraries as in the editor's frame
@@ -254,12 +256,41 @@ object Static {
               |var canvas = document.getElementById("canvas");
               |var panel = document.getElementById("output");
               |var container = document.getElementById("fiddle-container");
+              |var failed = false, counter;
+              |// Tells what is going on. While the user waits it moves and counts the seconds, as in the editor.
+              |function showStatus(status) {
+              |  clearInterval(counter);
+              |  if (failed) return;   // nothing after an error in this run may hide it
+              |  var texts = { "Loading": "Loading…", "COMPILING": "Compiling… ", "RUNNING": "Running…" };
+              |  var text = texts[status];
+              |  label.className = text ? "status working" : status === "Errors" ? "status failed" : "label";
+              |  label.textContent = text || (status === "Errors" ? "Error" : status);
+              |  if (!text) return;
+              |  var spinner = document.createElement("span");
+              |  spinner.className = "spinner";
+              |  label.insertBefore(spinner, label.firstChild);
+              |  if (status !== "COMPILING") return;
+              |  var since = Date.now(), seconds = document.createElement("span"), hint = document.createElement("div");
+              |  seconds.setAttribute("aria-hidden", "true");   // not read out every second by screen readers
+              |  seconds.textContent = "0 s";
+              |  hint.className = "hint";
+              |  label.appendChild(seconds);
+              |  counter = setInterval(function () {
+              |    var s = Math.floor((Date.now() - since) / 1000);
+              |    seconds.textContent = s + " s";
+              |    if (s >= 5 && !hint.parentNode) {
+              |      hint.textContent = "Many may be compiling right now. Please wait, the server is working on it.";
+              |      label.appendChild(hint);
+              |    }
+              |  }, 500);
+              |}
               |window.addEventListener('message', function (e) {
               |  var mainWindow = e.source;
               |  var msg = e.data;
               |  switch(msg.cmd) {
               |    case "label":
-              |      label.innerHTML = msg.data;
+              |      showStatus(msg.data);
+              |      if (msg.data === "Errors") failed = true;
               |      break;
               |    case "clear":
               |      panel.innerHTML = "";
@@ -277,7 +308,12 @@ object Static {
               |        // "ScalaFiddle is not defined".
               |        eval(msg.data + "\n;if (typeof ScalaFiddle !== 'undefined') { var sf = ScalaFiddle; if (typeof sf === 'function' && typeof sf().main === 'function') sf().main(); }");
               |      } catch(ex) {
-              |        panel.insertAdjacentHTML('beforeend', '<pre class="error">ERROR: ' + ex.message + '\n' + ex.stack + '</pre>')
+              |        showStatus("Errors");
+              |        failed = true;
+              |        var error = document.createElement("pre");
+              |        error.className = "error";
+              |        error.textContent = "ERROR: " + ex.message + "\n" + ex.stack;
+              |        panel.appendChild(error);
               |      } finally {
               |        e.source.postMessage("evalCompleted", "*");
               |      }

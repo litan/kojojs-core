@@ -121,9 +121,11 @@ class Client(editURL: String) {
   }
 
   def showError(errStr: String): Unit = {
-    showStatus("Errors")
     Client.clear()
-    Client.printOutput(Client.tag("pre")(errStr, Map("class" -> "error")))
+    showStatus("Errors")
+    // the frame shows it as HTML, and messages from the compiler are full of types like `List[<error>]`
+    val text = errStr.replace("&", "&amp;").replace("<", "&lt;")
+    Client.printOutput(Client.tag("pre")(text, Map("class" -> "error")))
   }
 
   def reconstructSource(source: String, srcFile: SourceFile): String = {
@@ -201,14 +203,7 @@ class Client(editURL: String) {
             val compileTime = (System.nanoTime() - startTime) / 1000000
             js.timers.setTimeout(500)(EventTracker.sendEvent("compile", tag, currentSourceName, compileTime))
             readCompilationResponse(res.responseText)
-          } recover {
-          case e: dom.ext.AjaxException =>
-            showError(s"Error: ${e.xhr.responseText}")
-            throw e
-          case e: Throwable =>
-            showError(e.toString)
-            throw e
-        }
+          }
     }
   }
 
@@ -216,7 +211,7 @@ class Client(editURL: String) {
     val cleared              = beginCompilation()
     val pendingCompileResult = compileServer(editor.code, opt)
     for {
-      _         <- cleared
+      _         <- cleared // the result is shown in the new frame, so wait until it can receive it
       jsCodeOpt <- processCompilationResponse(pendingCompileResult)
     } yield {
       jsCodeOpt.foreach(exec)
@@ -347,8 +342,14 @@ class Client(editURL: String) {
         response.jsCode
       }
       .recover {
-        case e: Exception =>
+        case e: Throwable =>
           endCompilation()
+          showError(e match {
+            case dom.ext.AjaxException(xhr) if xhr.status == 0 =>
+              "Can't reach the server. Check your network connection and press Run to try again."
+            case dom.ext.AjaxException(xhr) => s"Error: ${xhr.responseText}"
+            case _                          => e.toString
+          })
           Client.logError(e.toString)
           None
       }
