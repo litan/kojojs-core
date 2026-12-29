@@ -4,7 +4,6 @@ import scala.concurrent.{ExecutionContext, Future}
 import scala.language.implicitConversions
 import scala.scalajs.js
 import scala.scalajs.js.JSConverters._
-import scala.scalajs.js.annotation.JSGlobalScope
 
 class JsVal(val value: js.Dynamic) {
   def get(name: String): Option[JsVal] = {
@@ -66,22 +65,4 @@ object task {
         e.printStackTrace()
     }
   }
-}
-
-object EventTracker {
-  // asking for the type is safe when the name is not defined at all
-  def isScriptLoaded: Boolean = js.typeOf(js.Dynamic.global.ga) == "function"
-  def sendEvent(category: String, action: String, label: String): Unit = {
-    if (isScriptLoaded) GoogleAnalytics.ga("send", "event", category, action, label)
-  }
-  def sendEvent(category: String, action: String, label: String, value: Long): Unit = {
-    if (isScriptLoaded) GoogleAnalytics.ga("send", "event", category, action, label, value)
-  }
-}
-
-@js.native
-@JSGlobalScope
-object GoogleAnalytics extends js.Object {
-  def ga(send: String, event: String, category: String, action: String, label: String): Unit              = js.native
-  def ga(send: String, event: String, category: String, action: String, label: String, value: Long): Unit = js.native
 }

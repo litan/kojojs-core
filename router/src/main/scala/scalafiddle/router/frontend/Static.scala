@@ -200,20 +200,6 @@ object Static {
             )
           )
         ),
-        script(
-          `type` := "text/javascript",
-          raw(
-            if (Config.analyticsID.nonEmpty)
-              s"""
-             |window.setTimeout(function(){(function(i,s,o,g,r,a,m){i['GoogleAnalyticsObject']=r;i[r]=i[r]||function(){
-             |(i[r].q=i[r].q||[]).push(arguments)},i[r].l=1*new Date();a=s.createElement(o),
-             |m=s.getElementsByTagName(o)[0];a.async=1;a.src=g;m.parentNode.insertBefore(a,m)
-             |})(window,document,'script','//www.google-analytics.com/analytics.js','ga');
-             |ga('create', '${Config.analyticsID}', 'auto')}, 0);
-             |window.setTimeout(function() {ga('send', 'pageview')}, 1000);
-             |""".stripMargin
-            else "")
-        ),
         script(`type` := "text/javascript", raw(baseEnv)),
         script(
           `type` := "text/javascript",
