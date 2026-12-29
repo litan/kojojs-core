@@ -11,11 +11,11 @@
         <appender-ref ref="CONSOLE" />
     </appender>
 
-    <root level="DEBUG">
+    <!-- DEBUG logs the source of every program -->
+    <root level="INFO">
         <appender-ref ref="ASYNCCONSOLE" />
     </root>
 
     <logger name="org.apache.pekko" level="INFO" />
-    <logger name="fiddle" level="DEBUG" />
 
 </configuration>
