@@ -1,6 +1,6 @@
 package scalafiddle.compiler
 
-import org.apache.pekko.actor.{Actor, ActorLogging, ActorRef, Cancellable, PoisonPill, Props}
+import org.apache.pekko.actor.{Actor, ActorLogging, ActorRef, Cancellable, PoisonPill, Props, Status}
 import org.apache.pekko.http.scaladsl.model.ws.TextMessage
 import org.apache.pekko.stream.ActorMaterializer
 import org.scalajs.linker.interface.IRFile
@@ -143,6 +143,8 @@ class CompileActor(out: ActorRef, manager: ActorRef) extends Actor with ActorLog
 
   override def postStop(): Unit = {
     manager ! CompilerTerminated
+    // close the connection, otherwise the router counts this compiler until it times out
+    out ! Status.Success(())
     timer.cancel()
     pongTimer.cancel()
     super.postStop()

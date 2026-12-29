@@ -170,13 +170,13 @@ class LibraryManager(val depLibs: Seq[ExtLib]) {
   }
 
   /**
-    * IRFile list for the 1.x linker. The IRFile version is derived from the jar name and the
-    * file path, as the old code did with the jar path.
+    * IRFile list for the 1.x linker. The IRFile version is derived from the content of the jar and
+    * the file path, so that the incremental linker notices a jar with new content and the same name.
     */
   private def irFilesOfJar(jarName: String, jar: FlatJar): Seq[IRFile] = {
     jar.files.filter(_.path.endsWith(".sjsir")).map { file =>
       val content = ffs.load(jar, file.path)
-      val version = org.scalajs.ir.Version.fromUTF8String(org.scalajs.ir.UTF8String(s"$jarName:${file.path}"))
+      val version = org.scalajs.ir.Version.fromUTF8String(org.scalajs.ir.UTF8String(s"${jar.hash}:${file.path}"))
       new MemIRFileImpl(s"$jarName:${file.path}", version, content)
     }
   }

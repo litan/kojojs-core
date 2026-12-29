@@ -93,7 +93,8 @@ lazy val compilerServer = project
       "io.get-coursier"  %% "coursier"        % versions.coursier,
       "org.jsoup"        % "jsoup"            % versions.jsoup,
       "org.apache.maven" % "maven-artifact"   % "3.3.9",
-      "org.xerial.snappy" % "snappy-java"     % "1.1.10.9"
+      "org.xerial.snappy" % "snappy-java"     % "1.1.10.9",
+      "org.scalatest"    %% "scalatest"       % versions.scalatest % Test
     ) ++ pekko ++ logging,
     // only for unpacking archives with coursier, which isn't done here
     excludeDependencies += ExclusionRule("io.airlift", "aircompressor"),

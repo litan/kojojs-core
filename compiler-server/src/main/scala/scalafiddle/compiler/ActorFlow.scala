@@ -50,7 +50,7 @@ object ActorFlow {
           def receive = {
             case Status.Success(_) | Status.Failure(_) =>
               flowActor ! PoisonPill
-            case Terminated =>
+            case Terminated(_) =>
               context.stop(self)
             case other => flowActor ! other
           }

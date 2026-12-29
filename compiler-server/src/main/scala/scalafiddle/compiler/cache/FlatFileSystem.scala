@@ -1,9 +1,10 @@
 package scalafiddle.compiler.cache
 
-import java.io.{FileOutputStream, InputStream, RandomAccessFile}
+import java.io.{ByteArrayInputStream, FileOutputStream, InputStream, RandomAccessFile}
 import java.nio.channels.FileChannel
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path}
+import java.security.MessageDigest
 import java.util.zip.{ZipEntry, ZipInputStream}
 
 import org.slf4j.LoggerFactory
@@ -14,7 +15,8 @@ case class FlatFile(path: String, offset: Long, compressedSize: Int, origSize: I
 
 object FlatFile { implicit val rw: ReadWriter[FlatFile] = macroRW }
 
-case class FlatJar(name: String, files: Seq[FlatFile])
+// hash is the SHA-1 of the content of the jar, and empty in caches written before it was added
+case class FlatJar(name: String, files: Seq[FlatFile], hash: String = "")
 
 object FlatJar { implicit val rw: ReadWriter[FlatJar] = macroRW }
 
@@ -22,10 +24,14 @@ object FlatJar { implicit val rw: ReadWriter[FlatJar] = macroRW }
 // for each file the relevant region is read and decompressed with Snappy in memory.
 class FlatFileSystem(dataChannel: FileChannel, val jars: Seq[FlatJar], val index: Map[String, FlatFile]) {
 
+  // the compiler loads thousands of files by jar and path, too many to search through the lists each time
+  private lazy val jarIndex: Map[String, Map[String, FlatFile]] =
+    jars.iterator.map(jar => jar.name -> jar.files.iterator.map(file => file.path -> file).toMap).toMap
+
   def exists(path: String) = index.contains(path)
 
   def load(flatJar: FlatJar, path: String): Array[Byte] = {
-    load(jars.find(_.name == flatJar.name).get.files.find(_.path == path).get)
+    load(jarIndex(flatJar.name)(path))
   }
 
   def load(path: String): Array[Byte] = {
@@ -78,11 +84,20 @@ object FlatFileSystem {
     !entry.isDirectory && validExtensions.contains(ext)
   }
 
+  private def sha1(bytes: Array[Byte]): String =
+    MessageDigest.getInstance("SHA-1").digest(bytes).map("%02x".format(_)).mkString
+
   def build(location: Path, jars: Seq[(String, InputStream)]): FlatFileSystem = {
     // if metadata already exists, read it in
     val existingJars = if (location.resolve("index.json").toFile.exists()) readMetadata(location) else Seq.empty[FlatJar]
 
-    val newJars = jars.filterNot(p => existingJars.exists(_.name == p._1))
+    // a jar can get new content and keep its name, such as the page jar when the version is not changed
+    // (an iterator, to keep one jar at a time in memory)
+    val newJars = jars.iterator.map {
+      case (name, stream) =>
+        val bytes = try stream.readAllBytes() finally stream.close()
+        (name, bytes, sha1(bytes))
+    }.filterNot { case (name, _, hash) => existingJars.exists(jar => jar.name == name && jar.hash == hash) }
 
     // make location path
     location.toFile.mkdirs()
@@ -92,11 +107,9 @@ object FlatFileSystem {
     var offset   = dataFile.length()
 
     // read through all new JARs, append contents to data and create metadata
-    val addedJars = newJars.map { jarPath =>
-      val name = jarPath._1
+    val addedJars = newJars.map { case (name, bytes, hash) =>
       log.debug(s"Extracting JAR $name")
-      val fis       = jarPath._2
-      val jarStream = new ZipInputStream(fis)
+      val jarStream = new ZipInputStream(new ByteArrayInputStream(bytes))
       val entries = Iterator
         .continually(jarStream.getNextEntry)
         .takeWhile(_ != null)
@@ -112,11 +125,12 @@ object FlatFileSystem {
         ff
       }.toList
       jarStream.close()
-      FlatJar(name, files)
-    }
+      FlatJar(name, files, hash)
+    }.toList
     fos.close()
 
-    val finalJars = existingJars ++ addedJars
+    // the old content of a replaced jar stays in the data file, unused, since other compilers may be reading it
+    val finalJars = existingJars.filterNot(jar => addedJars.exists(_.name == jar.name)) ++ addedJars
     val json      = write(finalJars)
     Files.write(location.resolve("index.json"), json.getBytes(StandardCharsets.UTF_8))
 
