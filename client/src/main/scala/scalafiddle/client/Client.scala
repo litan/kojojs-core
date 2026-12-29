@@ -60,7 +60,6 @@ class Client(editURL: String) {
   implicit val RedLogger = scalafiddle.client.Client.RedLogger
   var sourceFiles        = Seq(SourceFile("ScalaFiddle.scala", ""))
   var currentSource      = sourceFiles.head.id
-  var currentSourceName  = sourceFiles.head.name
 
   def currentSourceFile = sourceFiles.find(_.id == currentSource).get
 
@@ -169,10 +168,8 @@ class Client(editURL: String) {
   }
 
   def compileServer(code: String, opt: String): Future[CompilationResponse] = {
-    val tag        = s"${if (Client.initializing) "initial-" else ""}$opt"
     val fullSource = reconstructSource(code, currentSourceFile)
 
-    val startTime = System.nanoTime()
     val compResp: Future[Option[CompilationResponse]] = if (Client.initializing) {
       // first try loading the compilation result using SHA1 hash code only
       val sha1 = SHA1(fullSource).toUpperCase
@@ -181,8 +178,6 @@ class Client(editURL: String) {
           url = s"compileResult?opt=$opt&sourceSHA1=$sha1"
         )
         .map { res =>
-          val compileTime = (System.nanoTime() - startTime) / 1000000
-          js.timers.setTimeout(500)(EventTracker.sendEvent("cachedCompile", tag, currentSourceName, compileTime))
           Some(readCompilationResponse(res.responseText))
         } recover {
         case _: dom.ext.AjaxException =>
@@ -200,8 +195,6 @@ class Client(editURL: String) {
             data = fullSource
           )
           .map { res =>
-            val compileTime = (System.nanoTime() - startTime) / 1000000
-            js.timers.setTimeout(500)(EventTracker.sendEvent("compile", tag, currentSourceName, compileTime))
             readCompilationResponse(res.responseText)
           }
     }
@@ -241,7 +234,6 @@ class Client(editURL: String) {
 
   if (resetIcon != null) {
     resetIcon.onclick = (e: MouseEvent) => {
-      EventTracker.sendEvent("reset", "reset", currentSourceName)
       selectSource(currentSource)
       editor.focus()
     }
@@ -306,7 +298,6 @@ class Client(editURL: String) {
   def selectSource(id: String): Unit = {
     sourceFiles.find(_.id == id).foreach { src =>
       currentSource = src.id
-      currentSourceName = src.name
       editor.sess.setValue(src.code)
     /*
       editLink.href = src.fiddleId match {
@@ -365,16 +356,12 @@ class Client(editURL: String) {
       .map(_.length + 1)
       .sum
 
-    val startTime = System.nanoTime()
-
     val f = Ajax
       .post(
         url = s"complete?offset=$intOffset",
         data = code
       )
       .map { res =>
-        val completeTime = (System.nanoTime() - startTime) / 1000000
-        js.timers.setTimeout(500)(EventTracker.sendEvent("complete", "complete", currentSourceName, completeTime))
         readCompletionResponse(res.responseText)
       } recover {
       case e: dom.ext.AjaxException =>
