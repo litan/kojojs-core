@@ -265,8 +265,8 @@ object Static {
               |  if (failed) return;   // nothing after an error in this run may hide it
               |  var texts = { "Loading": "Loading…", "COMPILING": "Compiling… ", "RUNNING": "Running…" };
               |  var text = texts[status];
-              |  label.className = text ? "status working" : status === "Errors" ? "status failed" : "label";
-              |  label.textContent = text || (status === "Errors" ? "Error" : status);
+              |  label.className = text ? "status working" : status === "Errors" ? "status failed" : status === "RESULT" ? "status done" : "label";
+              |  label.textContent = text || (status === "Errors" ? "Error" : status === "RESULT" ? "Ready" : status);
               |  if (!text) return;
               |  var spinner = document.createElement("span");
               |  spinner.className = "spinner";

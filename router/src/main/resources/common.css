@@ -161,6 +161,12 @@ header {
     color: #000;
 }
 
+.status.done {
+    background-color: #a6eba6;
+    color: #000;
+    font-weight: normal;
+}
+
 .status.failed {
     background-color: #b00020;
     color: #fff;
