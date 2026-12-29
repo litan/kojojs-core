@@ -100,6 +100,8 @@ class Compiler(libManager: LibraryManager, code: String) { self =>
     val compiler = CompilerCache.getOrUpdate(
       extLibs, {
         val settings = new Settings
+        // Scala 2.12 only warned about postfix operators, 2.13 refuses them: programs saved before should still compile
+        settings.processArgumentString("-language:postfixOps")
         GlobalInitCompat.initGlobal(settings, new StoreReporter(settings), libManager.compilerLibraries(extLibs))
       }
     )
