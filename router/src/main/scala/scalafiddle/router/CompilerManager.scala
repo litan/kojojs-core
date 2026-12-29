@@ -1,6 +1,6 @@
 package scalafiddle.router
 
-import akka.actor._
+import org.apache.pekko.actor._
 import scalafiddle.shared._
 import upickle.default._
 

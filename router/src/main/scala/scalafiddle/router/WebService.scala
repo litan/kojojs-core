@@ -6,21 +6,21 @@ import java.security.MessageDigest
 import java.util.UUID
 import java.util.zip.{GZIPInputStream, GZIPOutputStream}
 
-import akka.actor._
-import akka.http.scaladsl.Http
-import akka.http.scaladsl.model._
-import akka.http.scaladsl.model.headers.CacheDirectives.{`max-age`, `no-cache`}
-import akka.http.scaladsl.model.headers._
-import akka.http.scaladsl.model.ws.Message
-import akka.http.scaladsl.server.Directives._
-import akka.http.scaladsl.server.{Directive0, Route}
-import akka.pattern._
-import akka.stream.ActorMaterializer
-import akka.stream.scaladsl.Flow
-import akka.util.Timeout
-import ch.megard.akka.http.cors.scaladsl.CorsDirectives
-import ch.megard.akka.http.cors.scaladsl.model.HttpOriginMatcher
-import ch.megard.akka.http.cors.scaladsl.settings.CorsSettings
+import org.apache.pekko.actor._
+import org.apache.pekko.http.scaladsl.Http
+import org.apache.pekko.http.scaladsl.model._
+import org.apache.pekko.http.scaladsl.model.headers.CacheDirectives.{`max-age`, `no-cache`}
+import org.apache.pekko.http.scaladsl.model.headers._
+import org.apache.pekko.http.scaladsl.model.ws.Message
+import org.apache.pekko.http.scaladsl.server.Directives._
+import org.apache.pekko.http.scaladsl.server.{Directive0, Route}
+import org.apache.pekko.pattern._
+import org.apache.pekko.stream.ActorMaterializer
+import org.apache.pekko.stream.scaladsl.Flow
+import org.apache.pekko.util.Timeout
+import org.apache.pekko.http.cors.scaladsl.CorsDirectives
+import org.apache.pekko.http.cors.scaladsl.model.HttpOriginMatcher
+import org.apache.pekko.http.cors.scaladsl.settings.CorsSettings
 import org.slf4j.LoggerFactory
 import upickle.default._
 
@@ -418,7 +418,7 @@ class WebService(system: ActorSystem, cache: Cache, compilerManager: ActorRef) {
     ActorFlow.actorRef[Message, Message](out => CompilerService.props(out, compilerManager, scalaVersion), () => ())
 
   val compilerRoute: Route = {
-    (path("compiler") & parameters(('secret, 'scalaVersion))) { (secret, scalaVersion) =>
+    (path("compiler") & parameters("secret", "scalaVersion")) { (secret, scalaVersion) =>
       if (secret == Config.secret && Config.scalaVersions.contains(scalaVersion))
         handleWebSocketMessages(wsFlow(scalaVersion))
       else

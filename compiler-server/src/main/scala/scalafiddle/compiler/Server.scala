@@ -1,8 +1,8 @@
 package scalafiddle.compiler
 
-import akka.actor.{ActorSystem, Props}
-import akka.stream.ActorMaterializer
-import akka.util.Timeout
+import org.apache.pekko.actor.{ActorSystem, Props}
+import org.apache.pekko.stream.ActorMaterializer
+import org.apache.pekko.util.Timeout
 import org.slf4j.LoggerFactory
 
 import scala.concurrent.duration._

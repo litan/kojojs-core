@@ -2,7 +2,7 @@ package scalafiddle.router
 
 import java.nio.file.Paths
 
-import akka.actor.ActorSystem
+import org.apache.pekko.actor.ActorSystem
 import org.slf4j.LoggerFactory
 
 import scalafiddle.router.cache.FileCache
