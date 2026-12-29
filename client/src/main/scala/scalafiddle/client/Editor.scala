@@ -53,6 +53,16 @@ class Editor(bindings: Seq[(String, String, () => Any)],
     }
   }
 
+  /** New text that can be undone with Ctrl-Z, unlike session.setValue. */
+  def replaceCode(text: String): Unit = {
+    aceDoc.setValue(text)
+    editor.gotoLine(1, 0)
+  }
+
+  def onChange(f: () => Unit): Unit = {
+    editor.on("change", { (_: js.Any) => f() }: js.Function1[js.Any, Unit])
+  }
+
   def focus(): Unit = {
     editor.focus()
   }

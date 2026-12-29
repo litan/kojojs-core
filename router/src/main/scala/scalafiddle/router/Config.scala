@@ -44,8 +44,6 @@ object Config {
   val version    = versionProps.getProperty("version")
   val aceVersion = versionProps.getProperty("aceVersion")
 
-  val logoLight = config.getString("logoLight")
-  val logoDark  = config.getString("logoDark")
 
   val extJS       = config.getStringList("extJS").asScala.toSeq
   val extCSS      = config.getStringList("extCSS").asScala.toSeq
