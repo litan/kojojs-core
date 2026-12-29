@@ -9,11 +9,12 @@ import org.scalajs.logging.{Level, Logger}
 import org.slf4j.LoggerFactory
 
 import scala.concurrent.duration._
-import scala.concurrent.{Await, ExecutionContext}
+import scala.concurrent.{Await, ExecutionContext, TimeoutException}
 import scala.reflect.internal.util.Position
 import scala.reflect.io
 import scala.tools.nsc.Settings
 import scala.tools.nsc.reporters.StoreReporter
+import scala.util.control.NonFatal
 import scalafiddle.compiler.cache.{AutoCompleteCache, CompilerCache, LinkerCache}
 import scalafiddle.shared.ExtLib
 
@@ -151,7 +152,12 @@ class Compiler(libManager: LibraryManager, code: String) { self =>
   def fullOpt(userFiles: Seq[IRFile]): String =
     link(userFiles, fullOpt = true)
 
-  def link(userFiles: Seq[IRFile], fullOpt: Boolean): String = {
+  def link(userFiles: Seq[IRFile], fullOpt: Boolean): String =
+    Compiler.withOneRetry(linkOnce(userFiles, fullOpt)) { e =>
+      log.warn(s"The linker crashed, trying again with a new one: ${e.toString.takeWhile(_ != '\n')}")
+    }
+
+  private def linkOnce(userFiles: Seq[IRFile], fullOpt: Boolean): String = {
     implicit val ec = ExecutionContext.global
     val semantics =
       if (fullOpt) Semantics.Defaults.optimized
@@ -210,4 +216,21 @@ class Compiler(libManager: LibraryManager, code: String) { self =>
     }
   }
 
+}
+
+object Compiler {
+
+  /**
+    * The optimizer of Scala.js works in parallel, and crashes for about one in some thousand correct programs. The
+    * failed linker is not used again, and a new one manages the same program. Errors in the program are not tried again.
+    */
+  def withOneRetry[T](work: => T)(onRetry: Throwable => Unit): T =
+    try work
+    catch {
+      case e: LinkingException => throw e
+      case e: TimeoutException => throw e
+      case NonFatal(e) =>
+        onRetry(e)
+        work
+    }
 }
