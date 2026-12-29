@@ -7,8 +7,15 @@
         </encoder>
     </appender>
 
-    <appender name="FILE" class="ch.qos.logback.core.FileAppender">
+    <!-- holds addresses of visitors, so old files are deleted -->
+    <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
         <file>${application.home:-.}/logs/application.log</file>
+        <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
+            <fileNamePattern>${application.home:-.}/logs/application.%d{yyyy-MM-dd}.log.gz</fileNamePattern>
+            <maxHistory>${SCALAFIDDLE_LOG_DAYS:-90}</maxHistory>
+            <totalSizeCap>1GB</totalSizeCap>
+            <cleanHistoryOnStart>true</cleanHistoryOnStart>
+        </rollingPolicy>
         <encoder>
             <pattern>%d{dd-MM-yyyy} | %d{HH:mm:ss.SSS} | %-25.25logger{25} | %-5p | %m%n</pattern>
         </encoder>
@@ -22,11 +29,9 @@
         <appender-ref ref="CONSOLE" />
     </appender>
 
-    <root level="DEBUG">
+    <root level="INFO">
         <appender-ref ref="ASYNCFILE" />
     </root>
 
     <logger name="org.apache.pekko" level="INFO" />
-    <logger name="fiddle" level="DEBUG" />
-
 </configuration>

@@ -34,6 +34,8 @@ object Config {
 
   val corsOrigins = config.getStringList("corsOrigins").asScala.toSeq
 
+  val proxies = VisitorAddress.parse(config.getString("proxies"))
+
   object compiler {
     val c    = config.getConfig("compiler")
     val host = c.getString("host")
