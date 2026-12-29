@@ -50,7 +50,13 @@ class CompileActor(out: ActorRef, manager: ActorRef) extends Actor with ActorLog
           case UpdateLibraries(extLibs) =>
             log.debug(s"Received ${extLibs.size} libraries")
             // library loading can take some time, run in another thread
-            Future(new LibraryManager(extLibs)).map { mgr =>
+            val first = libraryManager == null
+            Future {
+              val mgr = new LibraryManager(extLibs)
+              // the router sends no programs before CompilerReady, but may do so while libraries are updated later
+              if (first) WarmUp.run(mgr, Config.warmUp)
+              mgr
+            }.map { mgr =>
               libraryManager = mgr
               sendOut(CompilerReady)
             } recover {

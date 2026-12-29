@@ -1,0 +1,23 @@
+import fiddle.Fiddle.println
+import scalajs.js
+
+@js.annotation.JSExportTopLevel("ScalaFiddle")
+object ScalaFiddle {
+    import kojo.{SwedishTurtle, Turtle, KojoWorldImpl, Vector2D, Picture}
+    import kojo.doodle.Color._
+    import kojo.Speed._
+    import kojo.RepeatCommands._
+    import kojo.syntax.Builtins
+    implicit val kojoWorld = new KojoWorldImpl()
+    val builtins = new Builtins()
+    import builtins._
+    import turtle._
+    import svTurtle._
+
+  // $FiddleStart
+  def kvadrat(sida: Double): Unit = upprepa(4) { fram(sida); höger(90) }
+  sudda(); sakta(0)
+  for (i <- 1 to 10) { färg(Color(i * 20, 100, 200)); kvadrat(i * 10); höger(36) }
+  println((1 to 10).map(n => n * n).filter(_ % 2 == 0).mkString(", "))
+  // $FiddleEnd
+}
