@@ -61,6 +61,16 @@ a:visited {
     background-color: #fafaff;
 }
 
+/* line numbers as in the editor */
+#editor .ace_gutter {
+    background-color: #f3f3f3;
+    color: #888888;
+}
+
+#editor .ace_gutter-active-line {
+    background-color: #e8f2fe;
+}
+
 ::-webkit-scrollbar-thumb {
     background: #ccc;
     border-radius: 20px;

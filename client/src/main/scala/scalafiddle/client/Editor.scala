@@ -36,7 +36,6 @@ class Editor(bindings: Seq[(String, String, () => Any)],
   def setAnnotations(annotations: Seq[EditorAnnotation]): Unit = {
     editor.getSession().clearAnnotations()
     if (annotations.nonEmpty) {
-      editor.renderer.setShowGutter(true)
       val aceAnnotations = annotations.map { ann =>
         JsVal
           .obj(
@@ -48,8 +47,6 @@ class Editor(bindings: Seq[(String, String, () => Any)],
           .value
       }.toJSArray
       editor.getSession().setAnnotations(aceAnnotations)
-    } else {
-      editor.renderer.setShowGutter(false)
     }
   }
 
@@ -118,7 +115,6 @@ object Editor {
     }
     val editor = global.ace.edit("editor")
     editor.setTheme(theme)
-    editor.renderer.setShowGutter(false)
     editor.renderer.setOption("showFoldWidgets", false)
     editor.setShowPrintMargin(false)
     editor.$blockScrolling = Double.PositiveInfinity
