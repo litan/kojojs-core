@@ -6,6 +6,8 @@ import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpecLike
 import org.scalatest.matchers.should.Matchers
 
+import java.util.concurrent.atomic.AtomicInteger
+
 import scala.concurrent.duration._
 import scalafiddle.shared._
 
@@ -148,6 +150,44 @@ class CompilerManagerSpec
     plain.expectMsgType[CompilationRequest].id shouldBe "2"
     manager ! ("tr" -> CompilerReady)
     turkish.expectMsgType[CompilationRequest].id shouldBe "1"
+  }
+
+  "The list of libraries" should "be asked for until it comes, while the compilers and the programs wait" in {
+    val client      = TestProbe()
+    implicit val me = client.ref
+    val library     = "a %% b % 1"
+    val loads       = new AtomicInteger
+    val manager = system.actorOf(Props(new CompilerManager(10.seconds, 10) {
+      override def retryLibraries = 300.millis
+      override def loadLibraries(uris: Map[String, String], defaults: Map[String, Seq[String]]) =
+        if (loads.incrementAndGet() < 3) Map.empty else Map("2.13" -> Seq(ExtLib(library)))
+    }))
+    val compiler = TestProbe()
+    manager ! RegisterCompiler("c", compiler.ref, "2.13")
+    manager ! request("1").copy(source = s"// $$FiddleDependency $library")
+    compiler.expectNoMessage(100.millis)
+    compiler.expectMsg(UpdateLibraries(Seq(ExtLib(library))))
+    client.expectNoMessage(100.millis)
+    manager ! ("c" -> CompilerReady)
+    compiler.expectMsgType[CompilationRequest].id shouldBe "1"
+    loads.get shouldBe 3
+  }
+
+  it should "stay as it was when it can't be loaded again" in {
+    val client      = TestProbe()
+    implicit val me = client.ref
+    val library     = "a %% b % 1"
+    val loads       = new AtomicInteger
+    val manager = system.actorOf(Props(new CompilerManager(10.seconds, 10) {
+      override def loadLibraries(uris: Map[String, String], defaults: Map[String, Seq[String]]) =
+        if (loads.incrementAndGet() == 1) Map("2.13" -> Seq(ExtLib(library))) else Map.empty
+    }))
+    val compiler = addCompiler(manager, "c")
+    manager ! RefreshLibraries
+    compiler.expectNoMessage(200.millis)
+    loads.get shouldBe 2
+    manager ! request("1").copy(source = s"// $$FiddleDependency $library")
+    compiler.expectMsgType[CompilationRequest].id shouldBe "1"
   }
 
   "The log" should "say who and how much, but not hold the program" in {

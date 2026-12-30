@@ -50,9 +50,9 @@ class CompilerManager(maxWait: FiniteDuration, maxQueue: Int) extends Actor with
     super.preStart()
     // try to load libraries
     currentLibs = loadLibraries(Config.extLibs, Config.defaultLibs)
-    if (currentLibs.isEmpty) {
-      // schedule a periodic library update
-      context.system.scheduler.scheduleOnce(5.seconds, context.self, RefreshLibraries)
+    if (missingLibs.nonEmpty) {
+      // the web server that has the list may start later than the router
+      context.system.scheduler.scheduleOnce(retryLibraries, context.self, RefreshLibraries)
     }
   }
 
@@ -62,9 +62,16 @@ class CompilerManager(maxWait: FiniteDuration, maxQueue: Int) extends Actor with
     super.postStop()
   }
 
+  /** How long to wait before a list that could not be loaded is asked for again. */
+  def retryLibraries: FiniteDuration = 5.seconds
+
+  /** The Scala versions whose list has never been loaded. Their compilers get no programs until it is. */
+  def missingLibs: Seq[String] = Config.scalaVersions.filterNot(currentLibs.contains)
+
+  /** The libraries of each Scala version. A version whose list can't be loaded is left out. */
   def loadLibraries(libUris: Map[String, String], defaultLibs: Map[String, Seq[String]]): Map[String, Seq[ExtLib]] = {
-    Config.scalaVersions.map { version =>
-      version -> ((forLabel(libUris, version), forLabel(defaultLibs, version)) match {
+    Config.scalaVersions.flatMap { version =>
+      ((forLabel(libUris, version), forLabel(defaultLibs, version)) match {
         case (Some(uri), Some(versionLibs)) =>
           try {
             log.debug(s"Loading libraries from $uri")
@@ -82,15 +89,15 @@ class CompilerManager(maxWait: FiniteDuration, maxQueue: Int) extends Actor with
               scala.io.Source.fromInputStream(getClass.getResourceAsStream(uri), "UTF-8").mkString
             }
             val extLibs = read[Seq[String]](data)
-            (extLibs ++ versionLibs).map(ExtLib(_))
+            Some((extLibs ++ versionLibs).map(ExtLib(_)))
           } catch {
             case e: Throwable =>
               log.error(e, s"Unable to load libraries")
-              Nil
+              None
           }
         case _ =>
-          Nil
-      })
+          Some(Nil)
+      }).map(version -> _)
     }.toMap
   }
 
@@ -121,7 +128,9 @@ class CompilerManager(maxWait: FiniteDuration, maxQueue: Int) extends Actor with
     // check that all libs are supported
     val versionLibs = currentLibs.getOrElse(scalaVersion, Vector.empty)
     // log.debug(s"Libraries:\n$versionLibs")
-    libs.foreach(lib => if (!versionLibs.contains(lib)) throw new IllegalArgumentException(s"Library $lib is not supported"))
+    // without the list no compiler is ready, and the request waits
+    if (!missingLibs.contains(scalaVersion))
+      libs.foreach(lib => if (!versionLibs.contains(lib)) throw new IllegalArgumentException(s"Library $lib is not supported"))
     // select the best available compiler server based on:
     // 1) time of last activity
     // 2) set of libraries
@@ -217,8 +226,9 @@ class CompilerManager(maxWait: FiniteDuration, maxQueue: Int) extends Actor with
                                       Set.empty,
                                       now)
       log.debug(s"Registered compiler $id for Scala $scalaVersion")
-      // send current libraries
-      compilerService ! UpdateLibraries(currentLibs.getOrElse(scalaVersion, Nil))
+      // send current libraries. If they are missing the compiler gets them later, and is not ready until then
+      if (!missingLibs.contains(scalaVersion))
+        compilerService ! UpdateLibraries(currentLibs.getOrElse(scalaVersion, Nil))
       context.watch(compilerService)
 
     case UnregisterCompiler(id) =>
@@ -277,18 +287,17 @@ class CompilerManager(maxWait: FiniteDuration, maxQueue: Int) extends Actor with
       try {
         log.debug("Refreshing libraries")
         val newLibs = loadLibraries(Config.extLibs, Config.defaultLibs)
-        // are there any changes?
-        if (newLibs.nonEmpty && newLibs.toSet != currentLibs.toSet) {
-          currentLibs = newLibs
-          // inform all connected compilers
-          compilers.values.foreach { comp =>
-            comp.compilerService ! UpdateLibraries(currentLibs(comp.scalaVersion))
-          }
+        // are there any changes? A list that can't be loaded now is kept as it was
+        val changed = newLibs.filter { case (version, libs) => !currentLibs.get(version).contains(libs) }
+        currentLibs ++= changed
+        // inform the connected compilers
+        for (comp <- compilers.values; libs <- changed.get(comp.scalaVersion)) comp.compilerService ! UpdateLibraries(libs)
+        if (Config.scalaVersions.exists(version => !newLibs.contains(version))) {
+          // try again soon
+          context.system.scheduler.scheduleOnce(retryLibraries, context.self, RefreshLibraries)
+        } else if (changed.nonEmpty) {
           // refresh again
           context.system.scheduler.scheduleOnce(Config.refreshLibraries, context.self, RefreshLibraries)
-        } else if (newLibs.isEmpty) {
-          // try again soon
-          context.system.scheduler.scheduleOnce(5.seconds, context.self, RefreshLibraries)
         }
       } catch {
         case e: Throwable =>
