@@ -38,8 +38,13 @@ object Static {
 
   val buttons = Seq(
     Button("run", "Run", "Ctrl/Cmd-Enter to run,\nShift-Ctrl/Cmd-Enter to run optimized"),
-    Button("reset", "Reset", "Reset back to original source")
+    Button("stop", "Stop", "Stop the program. The code stays as it is"),
+    Button("reset", "Init", "Stop, and go back to the original program. Your changes are kept")
   )
+
+  /** Pages that hide Run have no use for Stop either. */
+  def visible(toHide: Seq[String]): Seq[Button] =
+    buttons.filterNot(b => toHide.contains(b.id) || (b.id == "stop" && toHide.contains("run")))
 
   // store concatenated and hashed resource blobs
   val cache = TrieMap.empty[Seq[String], (String, Array[Byte])]
@@ -50,9 +55,9 @@ object Static {
     // apply layout parameters
     val responsiveWidth = Try(paramMap.getOrElse("responsiveWidth", "640").toInt).getOrElse(640)
     val customStyle     = paramMap.getOrElse("style", "")
-    val (themeCSS, logoSrc) = paramMap.get("theme") match {
-      case Some("dark") => ("/styles-dark.css", Config.logoDark)
-      case _            => ("/styles-light.css", Config.logoLight)
+    val themeCSS = paramMap.get("theme") match {
+      case Some("dark") => "/styles-dark.css"
+      case _            => "/styles-light.css"
     }
     val fullOpt = paramMap.contains("fullOpt")
     val passive = paramMap.contains("passive")
@@ -67,10 +72,10 @@ object Static {
 
     // parse which buttons to hide
     val toHide = paramMap.get("hideButtons").map(_.split(',')).getOrElse(Array.empty)
-    val visibleButtons: Seq[Modifier] = buttons.filterNot(b => toHide.contains(b.id)).map {
+    val visibleButtons: Seq[Modifier] = visible(toHide.toSeq).map {
       case Button(bId, bValue, bTitle) =>
-        div(title := bTitle, id := s"$bId-icon", cls := "icon")(
-          svg(width := 21, height := 21)(use(xLinkHref := s"#sym_$bId")),
+        button(`type` := "button", title := bTitle, id := s"$bId-icon", cls := "icon")(
+          svg(width := 14, height := 14)(use(xLinkHref := s"#sym_$bId")),
           span(cls := "button", bValue)
         )
     }
@@ -120,7 +125,7 @@ object Static {
         meta(charset := "utf-8"),
         meta(name := "viewport", content := "width=device-width, initial-scale=1"),
         meta(name := "author", content := "Otto Chrons and Li Haoyi"),
-        tags2.title("ScalaFiddle"),
+        tags2.title("iKojo"),
         for (jsURL  <- jsURLs) yield script(`type` := "application/javascript", src := jsURL),
         for (cssURL <- cssURLs) yield link(rel := "stylesheet", href := cssURL),
         scalatags.Text.tags2.style(raw(layout))
@@ -145,6 +150,12 @@ object Static {
             | </symbol>
             | <symbol id="sym_run" viewBox="0 0 21 21">
             |   <polygon points="3,1 18,10 3,19"/>
+            | </symbol>
+            | <symbol id="sym_stop" viewBox="0 0 21 21">
+            |   <rect x="2" y="2" width="17" height="17"/>
+            | </symbol>
+            | <symbol id="sym_edit" viewBox="0 0 21 21">
+            |   <path d="M1,20l1.5-6L14,2.5l4.5,4.5L7,18.5z"/>
             | </symbol>
             | <symbol id="sym_reset" viewBox="0 0 500 500">
             |   <circle cx=250 cy=250 r=250 fill="white" fill-opacity="0"/>
@@ -173,14 +184,19 @@ object Static {
         div(cls := "top")(
           header(
             div(cls := "left")(
+              div(cls := "logo")(
+                a(href := Config.scalaFiddleEditUrl, target := "_blank", rel := "noopener",
+                  img(src := s"${Config.scalaFiddleEditUrl}assets/images/scalafiddle-logo.png", alt := "iKojo"))
+              ),
               visibleButtons,
               div(id := "fiddleSelectorDiv", style := "display: none")(
                 select(id := "fiddleSelector")
               )
             ),
             div(cls := "right")(
-              div(cls := "logo")(
-                a(href := "javascript:null", id := "editLink", target := "_blank", img(src := logoSrc))
+              button(`type` := "button", id := "editLink", cls := "icon", title := "Open the program in the editor, where it can be saved")(
+                svg(width := 14, height := 14)(use(xLinkHref := "#sym_edit")),
+                span(cls := "button", "Edit in iKojo")
               )
             )
           ),
@@ -249,8 +265,8 @@ object Static {
               |  if (failed) return;   // nothing after an error in this run may hide it
               |  var texts = { "Loading": "Loading…", "COMPILING": "Compiling… ", "RUNNING": "Running…" };
               |  var text = texts[status];
-              |  label.className = text ? "status working" : status === "Errors" ? "status failed" : "label";
-              |  label.textContent = text || (status === "Errors" ? "Error" : status);
+              |  label.className = text ? "status working" : status === "Errors" ? "status failed" : status === "RESULT" ? "status done" : "label";
+              |  label.textContent = text || (status === "Errors" ? "Error" : status === "RESULT" ? "Ready" : status);
               |  if (!text) return;
               |  var spinner = document.createElement("span");
               |  spinner.className = "spinner";

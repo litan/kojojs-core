@@ -17,9 +17,10 @@ header {
     display: flex;
     overflow: hidden;
     flex-wrap: nowrap;
-    flex: 0 0 35px;
+    flex: 0 0 auto;
+    min-height: 32px;
     align-items: center;
-    padding: 5px;
+    padding: 4px 5px;
     box-shadow: 0 0 8px rgba(66, 66, 86, .5);
     z-index: 999;
     justify-content: space-between;
@@ -40,22 +41,46 @@ header {
     align-items: center;
 }
 
+/* The buttons look as in the editor */
 .icon {
     display: flex;
     align-items: center;
-    margin: 0 10px;
+    margin: 2px;
+    padding: 0 0.8em;
+    height: 28px;
+    border: 1px solid rgba(34, 36, 38, 0.2);
+    border-radius: 4px;
+    background: transparent;
+    color: rgba(0, 0, 0, 0.6);
+    fill: currentColor;
+    font-family: Lato, "Helvetica Neue", Arial, Helvetica, sans-serif;
+    font-size: 13px;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.icon:hover, .icon:focus {
+    background: #fafafa;
+    color: rgba(0, 0, 0, 0.8);
 }
 
 .icon svg {
-    margin-right: 5px;
-}
-
-.icon .button {
-    color: #888;
-    font-size: 0.8rem;
+    margin-right: 6px;
+    opacity: 0.8;
 }
 
 .logo {
+    margin: 0 6px 0 2px;
+}
+
+.logo img {
+    display: block;
+    height: 26px;
+}
+
+@media (max-width: 480px) {
+    header .left, header { flex-wrap: wrap; }
+    .icon { padding: 0 0.5em; }
 }
 
 .main {
@@ -134,6 +159,12 @@ header {
 .status.working {
     background-color: #ffd900;
     color: #000;
+}
+
+.status.done {
+    background-color: #a6eba6;
+    color: #000;
+    font-weight: normal;
 }
 
 .status.failed {
@@ -303,66 +334,13 @@ svg {
     shape-rendering: geometricPrecision;
 }
 
-.icon:hover {
-    cursor: pointer;
-}
-
-#run-icon svg {
-    fill: lime;
-    fill-opacity: 0;
-    stroke: hsla(360, 0%, 63%, 1);
-    stroke-width: 1;
-}
-
 #run-icon.active svg {
     animation-name: blink;
     animation-duration: 1s;
     animation-direction: alternate;
     animation-iteration-count: infinite;
     animation-timing-function: linear;
-}
-
-#run-icon:hover svg {
-    animation-name: blink;
-    animation-duration: 0.3s;
-    animation-timing-function: linear;
-    animation-fill-mode: forwards;
-}
-
-#reset-icon {
-    transition: fill 0.3s ease;
-    fill: hsla(360, 0%, 63%, 1);
-}
-
-#reset-icon:hover {
-    fill: hsla(360, 100%, 51%, 1);
-}
-
-#upload-icon {
-    transition: fill 0.3s ease;
-    fill: hsla(0, 0%, 63%, 1);
-}
-
-#upload-icon:hover {
-    fill: hsla(0, 0%, 15%, 1);
-}
-
-#share-icon {
-    transition: fill 0.3s ease;
-    fill: hsla(0, 0%, 63%, 1);
-}
-
-#share-icon:hover {
-    fill: hsla(0, 0%, 15%, 1);
-}
-
-#help-icon {
-    transition: fill 0.3s ease;
-    fill: hsla(232, 0%, 63%, 1)
-}
-
-#help-icon:hover {
-    fill: hsla(232, 100%, 50%, 1)
+    fill: #21ba45;
 }
 
 @keyframes blink {

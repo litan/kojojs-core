@@ -58,19 +58,6 @@ a:visited {
     color: #E57255;
 }
 
-#run-icon svg {
-    fill: lime;
-    stroke: hsla(360, 0%, 63%, 1);
-}
-
-#reset-icon {
-    fill: hsla(360, 0%, 63%, 1);
-}
-
-#reset-icon:hover {
-    fill: hsla(360, 70%, 51%, 1);
-}
-
 .color-red {
     color: #E95065;
 }
@@ -89,6 +76,23 @@ a:visited {
 
 .color-orange {
     color: #E57255;
+}
+
+.icon {
+    border-color: #555;
+    color: #bbb;
+}
+
+.icon:hover, .icon:focus {
+    background: #333;
+    color: #eee;
+}
+
+/* the logo has black letters */
+.logo img {
+    background: #ddd;
+    border-radius: 4px;
+    padding: 0 3px;
 }
 
 .header {

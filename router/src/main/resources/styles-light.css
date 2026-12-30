@@ -3,7 +3,7 @@
 
 .label {
     background-color: rgba(230, 230, 230, 0.8);
-    color: #aaa;
+    color: #444;
 }
 
 .normal {
@@ -51,19 +51,6 @@ a:visited {
     color: #E57255;
 }
 
-#run-icon svg {
-    fill: lime;
-    stroke: hsla(360, 0%, 63%, 1);
-}
-
-#reset-icon {
-    fill: hsla(360, 0%, 63%, 1);
-}
-
-#reset-icon:hover {
-    fill: hsla(360, 70%, 51%, 1);
-}
-
 .color-red { color: #E95065; }
 .color-blue { color: #46BDDF; }
 .color-green { color: #52D273; }
@@ -72,6 +59,16 @@ a:visited {
 
 .ace_scroller {
     background-color: #fafaff;
+}
+
+/* line numbers as in the editor */
+#editor .ace_gutter {
+    background-color: #f3f3f3;
+    color: #888888;
+}
+
+#editor .ace_gutter-active-line {
+    background-color: #e8f2fe;
 }
 
 ::-webkit-scrollbar-thumb {

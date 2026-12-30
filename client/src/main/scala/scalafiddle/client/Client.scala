@@ -65,10 +65,11 @@ class Client(editURL: String) {
 
   val runIcon           = dom.document.getElementById("run-icon").asInstanceOf[HTMLElement]
   val resetIcon         = dom.document.getElementById("reset-icon").asInstanceOf[HTMLElement]
+  val stopIcon          = dom.document.getElementById("stop-icon").asInstanceOf[HTMLElement]
   def codeFrame         = dom.document.getElementById("codeframe").asInstanceOf[HTMLIFrameElement]
   val fiddleSelectorDiv = dom.document.getElementById("fiddleSelectorDiv").asInstanceOf[HTMLElement]
   val fiddleSelector    = dom.document.getElementById("fiddleSelector").asInstanceOf[HTMLSelectElement]
-  val editLink          = dom.document.getElementById("editLink").asInstanceOf[HTMLAnchorElement]
+  val editLink          = dom.document.getElementById("editLink").asInstanceOf[HTMLElement]
 
   editLink.onclick = editClicked _
 
@@ -78,12 +79,23 @@ class Client(editURL: String) {
     e.stopPropagation()
   }
 
-  def exec(s: String): Unit = {
+  // Every run and every stop gets a number. What belongs to an earlier one is ignored when it comes: an answer from
+  // the server, or a program that was about to start.
+  private var turn = 0
+
+  private def nextTurn(): Int = {
+    turn += 1
+    // after the first run, which may have a stored result, the source is always sent
+    if (turn > 1) Client.initializing = false
+    turn
+  }
+
+  def exec(s: String, myTurn: Int): Unit = {
     Client.clear()
 
     showStatus("RUNNING")
     js.timers.setTimeout(20) {
-      Client.sendFrameCmd("code", s)
+      if (myTurn == turn) Client.sendFrameCmd("code", s)
     }
   }
 
@@ -98,15 +110,32 @@ class Client(editURL: String) {
     RedLogger
   )
 
+  // the button is not there when the page is embedded with hideButtons=run
+  private def showRunning(running: Boolean): Unit =
+    if (runIcon != null) {
+      if (running) runIcon.classList.add("active") else runIcon.classList.remove("active")
+    }
+
   def beginCompilation(): Future[Unit] = {
+    showRunning(true)
+    replaceFrame("COMPILING")
+  }
+
+  /** Stops the program, and a compilation that is going on. The code in the editor stays. */
+  def stop(): Unit = {
+    nextTurn()
+    showRunning(false)
+    replaceFrame("Stopped")
+  }
+
+  private def replaceFrame(status: String): Future[Unit] = {
     // Fully clear the code iframe by replacing it. If it were reloaded, the end of an earlier load could be taken
     // for this one, and the program would be sent to a frame that is about to go away.
     val p     = Promise[Unit]
     val old   = codeFrame
     val fresh = old.cloneNode(false).asInstanceOf[HTMLIFrameElement]
     fresh.onload = (e: Event) => {
-      runIcon.classList.add("active")
-      showStatus("COMPILING")
+      showStatus(status)
       p.trySuccess(())
     }
     old.parentNode.replaceChild(fresh, old)
@@ -114,7 +143,7 @@ class Client(editURL: String) {
   }
 
   def endCompilation(): Unit = {
-    runIcon.classList.remove("active")
+    showRunning(false)
     showStatus("RESULT")
     editor.focus()
   }
@@ -201,13 +230,14 @@ class Client(editURL: String) {
   }
 
   def performCompile(opt: String): Future[Unit] = {
+    val myTurn               = nextTurn()
     val cleared              = beginCompilation()
     val pendingCompileResult = compileServer(editor.code, opt)
     for {
       _         <- cleared // the result is shown in the new frame, so wait until it can receive it
-      jsCodeOpt <- processCompilationResponse(pendingCompileResult)
+      jsCodeOpt <- processCompilationResponse(pendingCompileResult, myTurn)
     } yield {
-      jsCodeOpt.foreach(exec)
+      jsCodeOpt.foreach(exec(_, myTurn))
     }
   }
 
@@ -234,7 +264,24 @@ class Client(editURL: String) {
 
   if (resetIcon != null) {
     resetIcon.onclick = (e: MouseEvent) => {
-      selectSource(currentSource)
+      // Init: back to the original, and the user's changes are kept. My changes: back to them.
+      val code = editor.code
+      originals.get(currentSource).foreach { original =>
+        if (code != original) {
+          changes += currentSource -> code
+          editor.replaceCode(original)
+        } else changes.get(currentSource).foreach(editor.replaceCode)
+        editor.setAnnotations(Nil) // they belong to the other text
+      }
+      stop()
+      editor.focus()
+    }
+    editor.onChange(() => updateResetButton())
+  }
+
+  if (stopIcon != null) {
+    stopIcon.onclick = (e: MouseEvent) => {
+      stop()
       editor.focus()
     }
   }
@@ -245,6 +292,19 @@ class Client(editURL: String) {
     updateSource(editor.code)
     selectSource(sel)
   }
+
+  // The programs as they were on the page, and what the user had made of them at the latest Init, by the id of the source
+  private var originals = Map.empty[String, String]
+  private var changes   = Map.empty[String, String]
+
+  /** The button brings back the changes while the original is shown, and there are any. */
+  private def updateResetButton(): Unit =
+    if (resetIcon != null) {
+      val bringBack = changes.contains(currentSource) && originals.get(currentSource).contains(editor.code)
+      resetIcon.querySelector(".button").textContent = if (bringBack) "My changes" else "Init"
+      resetIcon.title =
+        if (bringBack) "Stop, and bring back your changes" else "Stop, and go back to the original program. Your changes are kept"
+    }
 
   def showStatus(status: String) = {
     Client.sendFrameCmd("label", status)
@@ -299,6 +359,8 @@ class Client(editURL: String) {
     sourceFiles.find(_.id == id).foreach { src =>
       currentSource = src.id
       editor.sess.setValue(src.code)
+      if (!originals.contains(src.id)) originals += src.id -> editor.code
+      updateResetButton()
     /*
       editLink.href = src.fiddleId match {
         case Some(fiddleId) => editURL + "sf/" + fiddleId
@@ -315,24 +377,27 @@ class Client(editURL: String) {
     }
   }
 
-  def processCompilationResponse(res: Future[CompilationResponse]): Future[Option[String]] = {
+  def processCompilationResponse(res: Future[CompilationResponse], myTurn: Int): Future[Option[String]] = {
     res
-      .map { response =>
-        endCompilation()
-        val prefixLines = currentSourceFile.prefix.size
-        editor.setAnnotations(response.annotations.map(a => a.copy(row = a.row - prefixLines)))
-        if (response.jsCode.isEmpty) {
-          // show compiler errors in output
-          val allErrors = response.annotations
-            .map { ann =>
-              s"ScalaFiddle.scala:${ann.row + 1 - prefixLines}: ${ann.tpe}: ${ann.text.mkString("\n")}"
-            }
-            .mkString("\n")
-          showError(allErrors)
-        }
-        response.jsCode
+      .map {
+        case _ if myTurn != turn => None
+        case response =>
+          endCompilation()
+          val prefixLines = currentSourceFile.prefix.size
+          editor.setAnnotations(response.annotations.map(a => a.copy(row = a.row - prefixLines)))
+          if (response.jsCode.isEmpty) {
+            // show compiler errors in output
+            val allErrors = response.annotations
+              .map { ann =>
+                s"ScalaFiddle.scala:${ann.row + 1 - prefixLines}: ${ann.tpe}: ${ann.text.mkString("\n")}"
+              }
+              .mkString("\n")
+            showError(allErrors)
+          }
+          response.jsCode
       }
       .recover {
+        case _ if myTurn != turn => None
         case e: Throwable =>
           endCompilation()
           showError(e match {
@@ -391,7 +456,8 @@ object Client {
 
   // listen to messages from the iframe
   dom.window.addEventListener("message", (e: MessageEvent) => {
-    sendFrameCmd("label", "RESULT")
+    // not from a program that has been stopped, nor from the page around this one
+    if (e.source eq codeFrame.contentWindow) sendFrameCmd("label", "RESULT")
   })
 
   def parseUriParameters(search: String): Map[String, String] = {
